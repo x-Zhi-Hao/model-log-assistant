@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="基于本地规则的模型部署日志诊断助手">
+  <title>模型部署日志诊断助手</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #172033;
+      --muted: #667085;
+      --line: #e2e8f0;
+      --primary: #3157d5;
+      --primary-dark: #2445b5;
+      --primary-soft: #eef2ff;
+      --success: #138a5b;
+      --success-soft: #eaf8f1;
+      --warning: #a85d00;
+      --warning-soft: #fff7e8;
+      --danger: #c53c4a;
+      --shadow: 0 18px 50px rgba(35, 55, 95, 0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(49, 87, 213, 0.11), transparent 28rem),
+        var(--bg);
+    }
+
+    button, textarea { font: inherit; }
+
+    button:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid rgba(49, 87, 213, .35);
+      outline-offset: 3px;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 30px 0 56px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 5px rgba(49, 87, 213, .10);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.15;
+      letter-spacing: -.03em;
+    }
+
+    .subtitle {
+      max-width: 720px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+
+    .status {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 14px;
+      border: 1px solid #bfe8d7;
+      border-radius: 999px;
+      color: var(--success);
+      background: var(--success-soft);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status.offline {
+      color: var(--danger);
+      border-color: #f0c7cb;
+      background: #fff0f1;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(290px, .75fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      border: 1px solid rgba(226, 232, 240, .9);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .diagnose-card { padding: 24px; }
+    .side-card { padding: 22px; }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 15px;
+    }
+
+    h2, h3 { margin: 0; }
+    h2 { font-size: 19px; }
+    h3 { font-size: 16px; }
+
+    .helper, .counter {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 275px;
+      resize: vertical;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      outline: none;
+      color: var(--text);
+      background: var(--surface-soft);
+      line-height: 1.65;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+
+    textarea:focus {
+      border-color: #7e98ef;
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(49, 87, 213, .1);
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip, .secondary, .primary {
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform .15s, background .2s, box-shadow .2s;
+    }
+
+    .chip:hover, .secondary:hover, .primary:hover { transform: translateY(-1px); }
+
+    .chip {
+      padding: 7px 10px;
+      color: #46546f;
+      background: #edf1f7;
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .secondary, .primary {
+      padding: 11px 18px;
+      font-weight: 700;
+    }
+
+    .secondary {
+      color: #536079;
+      background: #edf1f7;
+    }
+
+    .primary {
+      color: #fff;
+      background: var(--primary);
+      box-shadow: 0 8px 18px rgba(49, 87, 213, .22);
+    }
+
+    .primary:hover { background: var(--primary-dark); }
+    .primary:disabled { cursor: wait; opacity: .65; transform: none; }
+
+    .notice {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border-radius: 11px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .metric {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 14px 0 20px;
+    }
+
+    .metric strong {
+      color: var(--primary);
+      font-size: 36px;
+      line-height: 1;
+    }
+
+    .rules {
+      display: grid;
+      gap: 9px;
+    }
+
+    .rule-item {
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--surface-soft);
+    }
+
+    .rule-name { font-size: 14px; font-weight: 700; }
+    .rule-category { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+    .result {
+      grid-column: 1 / -1;
+      padding: 24px;
+    }
+
+    .hidden { display: none; }
+
+    .result-summary {
+      margin: 10px 0 18px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .diagnosis-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .diagnosis {
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-soft);
+    }
+
+    .diagnosis-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .tag {
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .section-label {
+      margin: 15px 0 8px;
+      color: #3d4a62;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    ol, ul {
+      margin: 0;
+      padding-left: 22px;
+      color: #4d5a70;
+      line-height: 1.7;
+    }
+
+    li + li { margin-top: 5px; }
+
+    .global-safety {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-left: 4px solid #e6a13a;
+      border-radius: 10px;
+      background: var(--warning-soft);
+    }
+
+    .footer {
+      margin-top: 22px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .footer a { color: var(--primary); text-decoration: none; }
+
+    @media (max-width: 820px) {
+      header { flex-direction: column; }
+      .layout { grid-template-columns: 1fr; }
+      .result { grid-column: auto; }
+      textarea { min-height: 230px; }
+    }
+
+    @media (max-width: 520px) {
+      .page { width: min(100% - 20px, 1180px); padding-top: 20px; }
+      .diagnose-card, .side-card, .result { padding: 18px; }
+      .actions { flex-direction: column-reverse; }
+      .actions button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <div class="eyebrow">本地规则诊断 · 不调用大模型</div>
+        <h1>模型部署日志诊断助手</h1>
+        <p class="subtitle">粘贴部署报错日志，系统会识别常见的显卡、端口、依赖、服务连通性和模型资源问题，并给出可执行的排查步骤。</p>
+      </div>
+      <div id="serviceStatus" class="status offline" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="statusText">正在检查服务</span>
+      </div>
+    </header>
+
+    <section class="layout">
+      <article class="card diagnose-card">
+        <div class="card-title">
+          <h2>输入报错日志</h2>
+          <span id="counter" class="counter">0 / 200000</span>
+        </div>
+        <label class="sr-only" for="logInput">需要诊断的错误日志</label>
+        <textarea id="logInput" maxlength="200000" spellcheck="false" aria-describedby="securityNotice" placeholder="请在这里粘贴完整错误日志"></textarea>
+        <div class="examples" aria-label="示例日志">
+          <button class="chip" type="button" data-example="torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB">CUDA 显存不足示例</button>
+          <button class="chip" type="button" data-example="ERROR: [Errno 98] Address already in use">端口冲突示例</button>
+          <button class="chip" type="button" data-example="worker finished with status 17 after an unknown event">未知日志示例</button>
+        </div>
+        <div id="securityNotice" class="notice">安全提示：提交前请移除接口密钥、访问令牌、密码、会话信息、用户数据和敏感内部地址。</div>
+        <div class="actions">
+          <button id="clearButton" class="secondary" type="button">清空</button>
+          <button id="diagnoseButton" class="primary" type="button">开始诊断</button>
+        </div>
+      </article>
+
+      <aside class="card side-card">
+        <h2>本地知识库</h2>
+        <div class="metric"><strong id="ruleCount">—</strong><span class="helper">条内置故障规则</span></div>
+        <div id="ruleList" class="rules"><span class="helper">正在加载规则…</span></div>
+      </aside>
+
+      <section id="resultCard" class="card result hidden" aria-live="polite">
+        <h2 id="resultTitle">诊断结果</h2>
+        <p id="resultMessage" class="result-summary"></p>
+        <div id="diagnosisList" class="diagnosis-grid"></div>
+        <div id="globalSafety" class="global-safety hidden"></div>
+      </section>
+    </section>
+
+    <p class="footer">规则匹配结果仅用于辅助排查 · 所有诊断均在本地完成，不会将日志发送到外部服务</p>
+  </main>
+
+  <script>
+    const logInput = document.getElementById("logInput");
+    const counter = document.getElementById("counter");
+    const diagnoseButton = document.getElementById("diagnoseButton");
+    const clearButton = document.getElementById("clearButton");
+    const resultCard = document.getElementById("resultCard");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultMessage = document.getElementById("resultMessage");
+    const diagnosisList = document.getElementById("diagnosisList");
+    const globalSafety = document.getElementById("globalSafety");
+
+    function makeElement(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function makeList(items, ordered = false) {
+      const list = document.createElement(ordered ? "ol" : "ul");
+      items.forEach((item) => list.appendChild(makeElement("li", "", item)));
+      return list;
+    }
+
+    async function loadServiceInfo() {
+      const status = document.getElementById("serviceStatus");
+      const statusText = document.getElementById("statusText");
+      try {
+        const [healthResponse, knowledgeResponse] = await Promise.all([
+          fetch("/health"),
+          fetch("/knowledge")
+        ]);
+        if (!healthResponse.ok || !knowledgeResponse.ok) throw new Error("服务响应异常");
+
+        const health = await healthResponse.json();
+        const knowledge = await knowledgeResponse.json();
+        status.classList.remove("offline");
+        statusText.textContent = health.status === "ok" ? "服务运行正常" : "服务状态异常";
+        document.getElementById("ruleCount").textContent = knowledge.rule_count;
+
+        const ruleList = document.getElementById("ruleList");
+        ruleList.replaceChildren();
+        knowledge.rules.forEach((rule) => {
+          const item = makeElement("div", "rule-item");
+          item.appendChild(makeElement("div", "rule-name", rule.name));
+          item.appendChild(makeElement("div", "rule-category", rule.category));
+          ruleList.appendChild(item);
+        });
+      } catch (error) {
+        status.classList.add("offline");
+        statusText.textContent = "服务连接失败";
+        document.getElementById("ruleList").textContent = "规则加载失败，请刷新页面重试。";
+      }
+    }
+
+    function renderDiagnosis(data) {
+      resultCard.classList.remove("hidden");
+      resultTitle.textContent = data.matched ? "已发现可能的问题" : "暂未识别出已知问题";
+      resultMessage.textContent = data.message;
+      diagnosisList.replaceChildren();
+
+      data.diagnoses.forEach((diagnosis) => {
+        const card = makeElement("article", "diagnosis");
+        const head = makeElement("div", "diagnosis-head");
+        head.appendChild(makeElement("h3", "", diagnosis.rule_name));
+        head.appendChild(makeElement("span", "tag", diagnosis.category));
+        card.appendChild(head);
+
+        card.appendChild(makeElement("div", "section-label", "排查步骤"));
+        card.appendChild(makeList(diagnosis.troubleshooting_steps, true));
+        card.appendChild(makeElement("div", "section-label", "本规则安全提示"));
+        card.appendChild(makeList(diagnosis.safety_tips));
+        diagnosisList.appendChild(card);
+      });
+
+      globalSafety.replaceChildren();
+      if (data.safety_tips.length) {
+        globalSafety.classList.remove("hidden");
+        globalSafety.appendChild(makeElement("div", "section-label", "通用安全提示"));
+        globalSafety.appendChild(makeList(data.safety_tips));
+      } else {
+        globalSafety.classList.add("hidden");
+      }
+
+      resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function diagnose() {
+      const log = logInput.value.trim();
+      if (!log) {
+        resultCard.classList.remove("hidden");
+        resultTitle.textContent = "请输入日志";
+        resultMessage.textContent = "请粘贴需要诊断的完整错误日志后再试。";
+        diagnosisList.replaceChildren();
+        globalSafety.classList.add("hidden");
+        logInput.focus();
+        return;
+      }
+
+      diagnoseButton.disabled = true;
+      diagnoseButton.textContent = "诊断中…";
+      try {
+        const response = await fetch("/diagnose", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ log })
+        });
+        if (!response.ok) throw new Error("诊断请求失败");
+        renderDiagnosis(await response.json());
+      } catch (error) {
+        resultCard.classList.remove("hidden");
+        resultTitle.textContent = "诊断失败";
+        resultMessage.textContent = "服务暂时无法处理请求，请稍后重试。";
+        diagnosisList.replaceChildren();
+        globalSafety.classList.add("hidden");
+      } finally {
+        diagnoseButton.disabled = false;
+        diagnoseButton.textContent = "开始诊断";
+      }
+    }
+
+    logInput.addEventListener("input", () => {
+      counter.textContent = `${logInput.value.length} / 200000`;
+    });
+    diagnoseButton.addEventListener("click", diagnose);
+    clearButton.addEventListener("click", () => {
+      logInput.value = "";
+      counter.textContent = "0 / 200000";
+      resultCard.classList.add("hidden");
+      logInput.focus();
+    });
+    document.querySelectorAll("[data-example]").forEach((button) => {
+      button.addEventListener("click", () => {
+        logInput.value = button.dataset.example;
+        counter.textContent = `${logInput.value.length} / 200000`;
+        logInput.focus();
+      });
+    });
+
+    loadServiceInfo();
+  </script>
+</body>
+</html>
