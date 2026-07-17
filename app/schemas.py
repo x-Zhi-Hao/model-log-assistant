@@ -2,16 +2,22 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+#这里就是确定参数
+#定义所有接口的「输入参数格式」和「输出结果格式」的强制标准，
+# 相当于整个项目前后端、各模块之间的官方「数据契约」。
+
 
 class HealthResponse(BaseModel):
-    """服务健康状态。"""
+
 
     status: str
+    #Field字段配置工具，专门用来给单个字段加数值约束、文字说明、默认值等配置。
+    #ge=0：是 Field 的数值约束参数，ge 是 greater than or equal 的缩写，中文意思是「大于等于」。
     rule_count: int = Field(ge=0)
 
 
 class KnowledgeRule(BaseModel):
-    """对外展示的规则摘要，不暴露内部匹配表达式。"""
+
 
     id: str
     name: str
@@ -29,6 +35,9 @@ class KnowledgeResponse(BaseModel):
 class DiagnoseRequest(BaseModel):
     """用户提交的部署日志。"""
 
+    #extra：全称 extra fields，意思是多余字段处理规则，这里设为「禁止」。
+    #str_strip_whitespace：自动帮用户清理字符串首尾的空格、换行、制表符。
+    
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     log: str = Field(

@@ -6,7 +6,7 @@ import re
 from app.schemas import Diagnosis, KnowledgeRule
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True) #frozen 表示这个类不可变对象
 class DeploymentRule:
     """一条部署故障规则及其排查建议。"""
 
@@ -14,13 +14,20 @@ class DeploymentRule:
     name: str
     category: str
     description: str
-    patterns: tuple[str, ...]
+    
+    #tuple 表示元组不可修改
+    patterns: tuple[str, ...]#任意长度的str元组
     troubleshooting_steps: tuple[str, ...]
     safety_tips: tuple[str, ...]
 
     def diagnose(self, log: str) -> Diagnosis | None:
         """在日志中匹配该规则，并返回触发信号。"""
+        
+        #从self.patterns搜索匹配
         signals = [pattern for pattern in self.patterns if re.search(pattern, log, re.IGNORECASE)]
+
+        
+        
         if not signals:
             return None
 
@@ -32,6 +39,9 @@ class DeploymentRule:
             troubleshooting_steps=list(self.troubleshooting_steps),
             safety_tips=list(self.safety_tips),
         )
+#这是一个转换器方法：
+# 把内部完整的 DeploymentRule 对象，转
+# 换成对外知识库接口用的 KnowledgeRule 对象。
 
     def to_knowledge_item(self) -> KnowledgeRule:
         return KnowledgeRule(
@@ -41,7 +51,7 @@ class DeploymentRule:
             description=self.description,
         )
 
-
+#大写默认常量
 RULES: tuple[DeploymentRule, ...] = (
     DeploymentRule(
         id="cuda_out_of_memory",
