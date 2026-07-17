@@ -140,7 +140,7 @@ RULES: tuple[DeploymentRule, ...] = (
             "连通性测试不要使用生产密钥或把带鉴权的完整请求写入日志。",
             "修改防火墙、网络策略或负载均衡配置前，应遵循现有变更流程。",
         ),
-    ),
+    )
     DeploymentRule(
         id="model_or_repository_not_found",
         name="模型文件、模型名称或仓库不存在",
